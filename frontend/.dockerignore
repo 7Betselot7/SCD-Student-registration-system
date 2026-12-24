@@ -1,0 +1,6 @@
+# Keep the image build context minimal and secret-free.
+node_modules
+dist
+.env
+.env.*
+*.log
