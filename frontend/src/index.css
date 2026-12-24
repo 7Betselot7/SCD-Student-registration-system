@@ -1,0 +1,1260 @@
+/* ==========================================================================
+   Student Registration — "registry dossier" design system.
+   One stylesheet: tokens → base → shell → forms → feedback → page styles.
+   Plain CSS only; no UI framework (Task 11: keep dependencies minimal).
+   ========================================================================== */
+
+/* ----- Design tokens ----- */
+:root {
+  /* Core palette */
+  --ink: #12332c;
+  --ink-soft: #3e5a51;
+  --paper: #f3f5f0;
+  --surface: #ffffff;
+  --rule: #c9d2c7;
+  --rule-strong: #9fb3a5;
+  --brass: #9a6b1c;
+  --brass-dark: #7e5614;
+  --brass-tint: #f5eedd;
+  --danger: #9b2c2c;
+  --danger-tint: #f9eded;
+  --success: #2e6b4f;
+  --success-tint: #e8f1ec;
+  /* Status tones */
+  --slate: #5b6670; /* draft */
+  --slate-tint: #eceff2;
+  --blue: #2f5d8a; /* submitted */
+  --blue-tint: #e8eff6;
+  --plum: #5b4b8a; /* payment_pending */
+  --plum-tint: #edeaf5;
+  /* Type */
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-ui: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', sans-serif;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  /* Layout */
+  --shell-max: 1040px;
+  --measure: 68ch;
+  --radius: 6px;
+  --shadow: 0 1px 2px rgba(18, 51, 44, 0.08);
+}
+
+/* ----- Base ----- */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0 0 0.5rem;
+}
+
+h1 {
+  font-size: var(--text-2xl);
+}
+
+h2 {
+  font-size: var(--text-xl);
+}
+
+h3 {
+  font-size: var(--text-lg);
+}
+
+p {
+  margin: 0 0 0.75rem;
+  max-width: var(--measure);
+}
+
+a {
+  color: var(--brass-dark);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* Dates, amounts and ids line up in columns. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----- App shell ----- */
+.app-header {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.app-header-inner {
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: var(--paper);
+  text-decoration: none;
+}
+
+.app-nav {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.app-nav a {
+  color: #cfdcd6;
+  text-decoration: none;
+  padding: 0.25rem 0;
+  border-bottom: 2px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.app-nav a:hover {
+  color: #ffffff;
+}
+
+.app-nav a[aria-current='page'] {
+  color: #ffffff;
+  border-bottom-color: var(--brass);
+}
+
+.app-user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: var(--text-sm);
+  color: #cfdcd6;
+}
+
+.page {
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.boot-screen {
+  max-width: 28rem;
+  margin: 20vh auto;
+  padding: 0 1.5rem;
+  color: var(--ink-soft);
+}
+
+/* ----- Buttons ----- */
+.btn {
+  font: inherit;
+  font-size: var(--text-base);
+  cursor: pointer;
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.btn-primary {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--brass-dark);
+  border-color: var(--brass-dark);
+}
+
+.btn-secondary {
+  border-color: var(--rule-strong);
+  background: var(--surface);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #e7ece6;
+}
+
+.btn-header {
+  color: var(--paper);
+  border-color: #4a6a60;
+  padding: 0.25rem 0.75rem;
+  font-size: var(--text-sm);
+}
+
+.btn-header:hover:not(:disabled) {
+  background: #1c4a40;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-row {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+/* ----- Forms ----- */
+.field {
+  display: block;
+  margin-bottom: 1rem;
+  max-width: 28rem;
+}
+
+.field label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  font-size: var(--text-base);
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.field-hint {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  margin: 0.25rem 0 0;
+  max-width: none;
+}
+
+/* ----- Feedback states ----- */
+.loading {
+  color: var(--ink-soft);
+  padding: 1rem 0;
+}
+
+.error-notice {
+  background: var(--danger-tint);
+  border: 1px solid #e4bfbf;
+  border-left: 3px solid var(--danger);
+  color: var(--danger);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+}
+
+.error-notice p {
+  margin-bottom: 0.5rem;
+  max-width: none;
+}
+
+.info-notice,
+.success-notice {
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.info-notice {
+  background: var(--brass-tint);
+  border: 1px solid #e3d3ad;
+  color: var(--brass-dark);
+}
+
+.success-notice {
+  background: var(--success-tint);
+  border: 1px solid #bcd6c8;
+  color: var(--success);
+}
+
+.empty-state {
+  background: var(--surface);
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius);
+  padding: 2rem 1.5rem;
+  color: var(--ink-soft);
+}
+
+.empty-state-title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--ink);
+  margin-bottom: 0.25rem;
+}
+
+/* ----- Auth screens ----- */
+.auth-page {
+  max-width: 26rem;
+  margin: 10vh auto;
+  padding: 0 1.5rem;
+}
+
+.auth-card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 1.75rem;
+  box-shadow: var(--shadow);
+}
+
+.auth-card h1 {
+  font-size: var(--text-xl);
+  margin-bottom: 0.25rem;
+}
+
+.auth-subtitle {
+  color: var(--ink-soft);
+  margin-bottom: 1.25rem;
+}
+
+.auth-switch {
+  margin-top: 1.25rem;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+/* ----- Page header ----- */
+.page-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.page-title-row h1 {
+  margin-bottom: 0;
+}
+
+/* Button cluster on the right of a page title (e.g. Mark all + Refresh). */
+.title-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ----- Reduced motion ----- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ----- Application ledger & detail (Phase 3) ----- */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.panel h2 {
+  font-size: var(--text-lg);
+  margin-bottom: 0.75rem;
+}
+
+.create-panel {
+  border-left: 3px solid var(--brass);
+}
+
+.ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ledger-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.875rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.ledger-row:hover {
+  border-color: var(--rule-strong);
+}
+
+.ledger-title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--ink);
+  text-decoration: none;
+  flex: 1 1 16rem;
+}
+
+.ledger-title:hover {
+  color: var(--brass-dark);
+  text-decoration: underline;
+}
+
+.ledger-date {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.back-link {
+  font-size: var(--text-sm);
+  margin-bottom: 0.75rem;
+}
+
+.detail-header {
+  margin-bottom: 1.25rem;
+}
+
+.detail-meta {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  margin-bottom: 0;
+}
+
+/* ----- Status stamps ----- */
+.stamp {
+  display: inline-block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  padding: 0.0625rem 0.5rem;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.stamp[data-status='draft'] {
+  color: var(--slate);
+  background: var(--slate-tint);
+}
+
+.stamp[data-status='submitted'] {
+  color: var(--blue);
+  background: var(--blue-tint);
+}
+
+.stamp[data-status='needs_adjustment'] {
+  color: var(--brass-dark);
+  background: var(--brass-tint);
+}
+
+.stamp[data-status='approved'] {
+  color: var(--success);
+  background: var(--success-tint);
+}
+
+.stamp[data-status='rejected'] {
+  color: var(--danger);
+  background: var(--danger-tint);
+}
+
+.stamp[data-status='payment_pending'] {
+  color: var(--plum);
+  background: var(--plum-tint);
+}
+
+.stamp[data-status='registered'] {
+  color: var(--success);
+  background: var(--success-tint);
+}
+
+/* ----- Detail grid, timeline & documents (Phase 4) ----- */
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.detail-main,
+.detail-side {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel-empty {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  margin-bottom: 0;
+}
+
+.btn-small {
+  padding: 0.25rem 0.625rem;
+  font-size: var(--text-sm);
+}
+
+/* Status-history timeline */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline li {
+  position: relative;
+  padding: 0 0 1.125rem 1.25rem;
+  border-left: 2px solid var(--rule);
+  margin-left: 0.375rem;
+}
+
+.timeline li:last-child {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: -0.3125rem;
+  top: 0.375rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--brass);
+}
+
+.timeline-title {
+  font-weight: 600;
+  margin-bottom: 0.125rem;
+  max-width: none;
+}
+
+.timeline-meta {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  margin-bottom: 0;
+  max-width: none;
+}
+
+.timeline-comment {
+  background: var(--brass-tint);
+  border-left: 3px solid var(--brass);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 0.375rem 0.625rem;
+  margin: 0.5rem 0 0;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  max-width: none;
+}
+
+/* Documents */
+.doc-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.doc-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.doc-row:last-child {
+  border-bottom: none;
+}
+
+.doc-name {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.doc-meta {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.upload-block {
+  border-top: 1px solid var(--rule);
+  padding-top: 1rem;
+}
+
+.upload-block .field {
+  max-width: none;
+}
+
+/* ----- Workflow progress rail (Phase 5) ----- */
+.progress-rail {
+  display: flex;
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+}
+
+.progress-rail li {
+  flex: 1;
+  min-width: 5rem;
+  position: relative;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  padding-top: 1.25rem;
+}
+
+.progress-rail li::before {
+  content: '';
+  position: absolute;
+  top: 0.375rem;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--rule);
+}
+
+.progress-rail li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--rule-strong);
+}
+
+.progress-rail li.done::before,
+.progress-rail li.done::after {
+  background: var(--brass);
+  border-color: var(--brass);
+}
+
+.progress-rail li.current {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.progress-rail li.current::after {
+  background: var(--brass);
+  border-color: var(--brass);
+  box-shadow: 0 0 0 3px var(--brass-tint);
+}
+
+@media (max-width: 560px) {
+  .progress-rail {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .progress-rail li {
+    flex: 1 1 40%;
+  }
+}
+
+.confirm-panel {
+  border-left: 3px solid var(--brass);
+}
+
+/* ----- Payment panel (Phase 6) ----- */
+.sandbox-note {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  margin-top: -0.25rem;
+}
+
+.pay-action {
+  margin-top: 0.75rem;
+}
+
+.pay-fee-note {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.payment-card {
+  background: var(--plum-tint);
+  border: 1px solid #d5cdea;
+  border-left: 3px solid var(--plum);
+  border-radius: var(--radius);
+  padding: 0.875rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.payment-receipt {
+  background: var(--success-tint);
+  border-color: #bcd6c8;
+  border-left-color: var(--success);
+}
+
+.payment-amount {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  margin-bottom: 0.125rem;
+  max-width: none;
+}
+
+.payment-meta {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  margin-bottom: 0;
+  max-width: none;
+}
+
+/* ----- Persistent payment receipt (#/payment-receipt/:id) ----- */
+.receipt-sheet {
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.5rem;
+  max-width: 36rem;
+}
+
+.receipt-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 1rem;
+}
+
+.receipt-brand {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  margin-bottom: 0.125rem;
+  max-width: none;
+}
+
+.receipt-number {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  margin-bottom: 0;
+}
+
+.receipt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.receipt-grid dt {
+  font-size: var(--text-xs, 0.75rem);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  margin-bottom: 0.125rem;
+}
+
+.receipt-grid dd {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.receipt-lines {
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  padding: 0.75rem 0;
+  margin-bottom: 1rem;
+}
+
+.receipt-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: var(--text-sm);
+  padding: 0.25rem 0;
+}
+
+.receipt-total {
+  font-weight: 700;
+  font-size: var(--text-base);
+  border-top: 1px dashed var(--rule);
+  margin-top: 0.375rem;
+  padding-top: 0.5rem;
+}
+
+.receipt-refs {
+  margin-bottom: 0.75rem;
+}
+
+.receipt-footnote {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--ink-soft);
+  margin-bottom: 0;
+}
+
+.pay-history-title {
+  font-size: var(--text-base);
+  margin: 1.25rem 0 0.5rem;
+}
+
+.pay-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pay-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.pay-row:last-child {
+  border-bottom: none;
+}
+
+.pay-status {
+  font-weight: 600;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 0 0.375rem;
+}
+
+.pay-pending {
+  color: var(--plum);
+}
+
+.pay-confirmed {
+  color: var(--success);
+}
+
+.pay-failed {
+  color: var(--danger);
+}
+
+.pay-cancelled {
+  color: var(--slate);
+}
+
+.pay-date {
+  margin-left: auto;
+  color: var(--ink-soft);
+}
+
+.pay-receipt-link {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* ----- Notifications (Phase 7) ----- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3125rem;
+  border-radius: 999px;
+  background: var(--brass);
+  /* White on brass = 4.67:1 (AA); ink on brass was only 2.9:1. */
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notif-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.875rem 1rem;
+  margin-bottom: 0.625rem;
+}
+
+.notif-unread {
+  border-left-color: var(--brass);
+  background: var(--brass-tint);
+}
+
+.notif-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.notif-message {
+  font-weight: 600;
+  margin-bottom: 0.125rem;
+  max-width: none;
+}
+
+.notif-meta {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  margin-bottom: 0;
+  max-width: none;
+}
+
+.notif-read-label {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+/* ----- Registrar queue: status tally & queue rows (Task 12) ----- */
+.field select {
+  width: 100%;
+  font-size: var(--text-base);
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.tally-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  min-width: 7rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+}
+
+button.tally-cell {
+  cursor: pointer;
+}
+
+button.tally-cell:hover {
+  border-color: var(--rule-strong);
+}
+
+.tally-cell[aria-pressed='true'] {
+  border-color: var(--brass);
+  background: var(--brass-tint);
+  box-shadow: inset 0 0 0 1px var(--brass);
+}
+
+.tally-count {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tally-label {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.tally-cell[aria-pressed='true'] .tally-label {
+  color: var(--brass-dark);
+  font-weight: 600;
+}
+
+.ledger-student {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+/* ----- Review decision panel (Task 12) ----- */
+.decision-options {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.decision-options legend {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  padding: 0 0.375rem;
+}
+
+.decision-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.5rem 0;
+  cursor: pointer;
+  max-width: none;
+}
+
+.decision-option input {
+  margin-top: 0.3125rem;
+  accent-color: var(--brass);
+}
+
+.decision-hint {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+/* ----- Reports (Task 12) ----- */
+.report-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.report-filter-row .field {
+  margin-bottom: 0;
+  min-width: 11rem;
+}
+
+.report-filter-actions {
+  padding-bottom: 0.125rem;
+}
+
+/* ----- Stage 1: onboarding (profile, catalogue picker, doc slots) ----- */
+.program-picker {
+  position: relative;
+  display: block;
+  margin-bottom: 1rem;
+  max-width: 28rem;
+}
+
+.program-picker label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.program-picker input {
+  width: 100%;
+  font-size: var(--text-base);
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-sizing: border-box;
+}
+
+.picker-list {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.picker-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.625rem;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+
+.picker-option.is-active,
+.picker-option:hover {
+  background: var(--brass-tint);
+}
+
+.link-button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+.field-row .field {
+  flex: 1 1 12rem;
+}
+
+.ready-badge {
+  display: inline-block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ready-badge-ok {
+  background: var(--success-tint);
+  color: var(--success);
+  border: 1px solid var(--success);
+}
+
+.ready-badge-missing {
+  background: var(--danger-tint);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.missing-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.missing-list li {
+  margin-bottom: 0.25rem;
+}
+
+.doc-slot {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem 1rem;
+  margin-bottom: 1rem;
+  background: var(--surface);
+}
+
+.doc-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.doc-slot-head h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  margin: 0;
+}
+
+.doc-row-muted {
+  opacity: 0.65;
+}
+
+.doc-tag {
+  display: inline-block;
+  margin-left: 0.5rem;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-soft);
+  background: var(--slate-tint);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+}
+
+.doc-slot .upload-block {
+  border-top: 1px dashed var(--rule);
+}
+
+.profile-image {
+  display: block;
+  width: 8rem;
+  height: 8rem;
+  object-fit: cover;
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  margin-bottom: 0.75rem;
+}
+
+/* ----- Print (payment receipt) ----- */
+/* Strip the app chrome so only the receipt sheet goes to paper. */
+@media print {
+  .app-header,
+  .btn,
+  .sandbox-note,
+  .page-title-row {
+    display: none !important;
+  }
+
+  .receipt-sheet {
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    max-width: none;
+  }
+
+  .page {
+    padding: 0;
+    margin: 0;
+  }
+}
