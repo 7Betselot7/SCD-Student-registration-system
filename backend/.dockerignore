@@ -1,0 +1,15 @@
+# Keep the image build context minimal and secret-free.
+node_modules
+dist
+dist-tools
+uploads
+coverage
+tests
+integration
+jest.config.js
+jest.integration.config.js
+*.log
+# Secrets live only in the host .env file and are injected at runtime —
+# never copied into an image layer.
+.env
+.env.*
