@@ -1,0 +1,6 @@
+# Use LF line endings for text files across the project.
+* text=auto eol=lf
+
+# Keep Windows command scripts compatible with Windows.
+*.bat text eol=crlf
+*.cmd text eol=crlf

@@ -1,0 +1,92 @@
+# Docker Compose — complete application: PostgreSQL + backend + frontend.
+# All secrets come from the environment / .env (defaults are local-dev only).
+#
+# SAFEGUARD: the db service definition below is intentionally unchanged from
+# the foundation task (same image, container_name, env defaults, port, volume
+# and healthcheck) so the existing scd-db container and scd_pgdata volume are
+# reused as-is and never recreated. Top-level `name: scd` pins the compose
+# project to the name that already owns those resources.
+
+name: scd
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: scd-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-scd}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scd_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-scd_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    image: scd-backend:latest
+    container_name: scd-backend
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-scd}:${POSTGRES_PASSWORD:-scd_local_dev}@db:5432/${POSTGRES_DB:-scd_db}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env (generate with openssl rand -hex 32)}
+      SEED_REGISTRAR_EMAIL: ${SEED_REGISTRAR_EMAIL:-}
+      SEED_REGISTRAR_PASSWORD: ${SEED_REGISTRAR_PASSWORD:-}
+      UPLOAD_DIR: /app/uploads
+      # Chapa Test Mode (Payment Adapter) — optional: the backend starts
+      # without them and payment initiation fails safely with 503 until
+      # CHAPA_PRIVATE_KEY is set. Live keys (CHAPA_LIVE_…) are rejected.
+      CHAPA_PRIVATE_KEY: ${CHAPA_PRIVATE_KEY:-}
+      CHAPA_WEBHOOK_SECRET: ${CHAPA_WEBHOOK_SECRET:-}
+      # Browser return URL for hosted checkout — NO default on purpose: it
+      # must be an absolute https:// URL or initiation fails safely with
+      # 503. A plain http://localhost address is never used silently
+      # (Chapa redirects the student's browser there over the internet).
+      # For local testing run an HTTPS tunnel (e.g. `ngrok http 8080`) and
+      # set CHAPA_RETURN_URL=https://<tunnel-host>/#/payment-return in .env.
+      CHAPA_RETURN_URL: ${CHAPA_RETURN_URL:-}
+      PAYMENT_FEE_AMOUNT: ${PAYMENT_FEE_AMOUNT:-5000}
+      PAYMENT_FEE_CURRENCY: ${PAYMENT_FEE_CURRENCY:-ETB}
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    image: scd-frontend:latest
+    container_name: scd-frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:

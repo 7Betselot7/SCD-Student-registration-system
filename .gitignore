@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-tools/
+coverage/
+
+# Environment (secrets live here, never committed)
+.env
+.env.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Tool directories (not part of the project source)
+.qodo/
+.dist/
+
+# Runtime file uploads (Document Management, later tasks)
+backend/uploads/
+
+# Session logs
+session-*.md
