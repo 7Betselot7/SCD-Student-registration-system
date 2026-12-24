@@ -1,0 +1,1563 @@
+# SCD P7 — Student Registration and Approval System API
+# OpenAPI 3.1.0 contract (JSON Schema 2020-12 dialect).
+# Written in Task 10; validated by backend/tests/openapi.contract.test.ts
+# and exercised against real responses in backend/integration/review-payment-flow.test.ts.
+openapi: 3.1.0
+info:
+  title: SCD P7 — Student Registration and Approval System API
+  version: 0.1.0
+  description: >
+    Online student application and approval API (Addis Ababa Science and
+    Technology University, SWEG5107). Two roles authenticate with JWTs:
+    `student` (own applications, documents, payments) and `registrar`
+    (review decisions, reports, any application). Payments run against the
+    Chapa Test Mode hosted checkout — no real money is ever processed.
+    Error responses always carry `{ "error": "<message>" }`.
+servers:
+  - url: http://localhost:4000
+    description: Local development server
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'JWT from POST /api/auth/login, sent as `Authorization: Bearer <token>`.'
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    Role:
+      type: string
+      enum: [student, registrar]
+    ApplicationStatus:
+      type: string
+      description: >
+        The seven persistent statuses. `resubmitted` is deliberately NOT a
+        status — it is an action recorded in status history.
+      enum:
+        - draft
+        - submitted
+        - needs_adjustment
+        - approved
+        - rejected
+        - payment_pending
+        - registered
+    NullableApplicationStatus:
+      oneOf:
+        - $ref: '#/components/schemas/ApplicationStatus'
+        - type: 'null'
+    PaymentStatus:
+      type: string
+      enum: [pending, confirmed, failed, cancelled]
+    SafeUser:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+    StudentProfile:
+      type: object
+      description: >
+        Student profile fields (Stage 1). All personal fields are nullable
+        until the student completes profile onboarding.
+      required:
+        - id
+        - email
+        - role
+        - first_name
+        - last_name
+        - date_of_birth
+        - gender
+        - phone
+        - previous_school
+        - current_education_level
+        - has_profile_image
+        - profile_updated_at
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        first_name:
+          type: [string, 'null']
+        last_name:
+          type: [string, 'null']
+        date_of_birth:
+          type: [string, 'null']
+          description: 'Calendar date as YYYY-MM-DD, or null when unset.'
+        gender:
+          type: [string, 'null']
+        phone:
+          type: [string, 'null']
+        previous_school:
+          type: [string, 'null']
+        current_education_level:
+          type: [string, 'null']
+        has_profile_image:
+          type: boolean
+        profile_updated_at:
+          type: [string, 'null']
+          format: date-time
+    ProfileReadiness:
+      type: object
+      description: >
+        Profile-slice readiness: `missing` lists the unfilled readiness keys —
+        the profile fields (first_name, last_name, date_of_birth, gender,
+        phone, previous_school, current_education_level) followed by
+        `profile_image` when no profile image has been uploaded (the image
+        is mandatory and is kept separate from application documents).
+        Document and program readiness are reported by the submission gate
+        (SubmissionBlocked).
+      required: [complete, missing]
+      properties:
+        complete:
+          type: boolean
+        missing:
+          type: array
+          items:
+            type: string
+    ProfileEnvelope:
+      type: object
+      required: [profile, readiness]
+      properties:
+        profile:
+          $ref: '#/components/schemas/StudentProfile'
+        readiness:
+          $ref: '#/components/schemas/ProfileReadiness'
+    UpdateProfileRequest:
+      type: object
+      description: >
+        Partial update — only provided keys are written, unknown keys are
+        ignored. At least one known field must be present (else 400).
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        date_of_birth:
+          type: string
+          description: 'YYYY-MM-DD between 1900-01-01 and today.'
+        gender:
+          type: string
+          minLength: 1
+          maxLength: 50
+        phone:
+          type: string
+          minLength: 7
+          maxLength: 30
+        previous_school:
+          type: string
+          minLength: 1
+          maxLength: 255
+        current_education_level:
+          type: string
+          minLength: 1
+          maxLength: 100
+    ProgramsEnvelope:
+      type: object
+      required: [programs]
+      properties:
+        programs:
+          type: array
+          items:
+            type: string
+          description: Official AASTU undergraduate catalogue — exact `program_name` values.
+    SubmissionBlocked:
+      type: object
+      description: >
+        Stage 1 submission gate response: readiness failed, so the state
+        machine was never reached. `missing` lists unmet readiness keys.
+      required: [error, missing]
+      properties:
+        error:
+          type: string
+        missing:
+          type: array
+          items:
+            type: string
+    Application:
+      type: object
+      description: Raw applications row as serialized over JSON (snake_case).
+      required: [id, student_id, status, program_name, submitted_at, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        student_id:
+          type: integer
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        program_name:
+          type: string
+        submitted_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    StatusHistoryEntry:
+      type: object
+      description: Raw application_status_history row (oldest first).
+      required: [id, application_id, from_status, to_status, action, actor_id, comment, created_at]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        application_id:
+          type: integer
+          minimum: 1
+        from_status:
+          $ref: '#/components/schemas/NullableApplicationStatus'
+        to_status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        action:
+          type: string
+          description: >
+            create | submit | approve | reject | return | resubmit |
+            payment_initiated | payment_confirmed | payment_failed
+        actor_id:
+          type: [integer, 'null']
+        comment:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time
+    SafeDocument:
+      type: object
+      description: Public document view — never exposes the stored filename.
+      required:
+        - id
+        - application_id
+        - original_name
+        - mime_type
+        - size_bytes
+        - uploaded_by
+        - category
+        - is_active
+        - created_at
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        application_id:
+          type: integer
+          minimum: 1
+        original_name:
+          type: string
+        mime_type:
+          type: string
+          enum: [application/pdf, image/jpeg, image/png]
+        size_bytes:
+          type: integer
+          minimum: 1
+        uploaded_by:
+          type: integer
+          minimum: 1
+        category:
+          type: [string, 'null']
+          enum: [national_id, education_certificate, null]
+          description: >
+            Upload category (Stage 1). null = legacy row from before
+            categories existed (shown as "Other" in the UI).
+        is_active:
+          type: boolean
+          description: false when superseded by a newer National ID upload.
+        created_at:
+          type: string
+          format: date-time
+    SafePayment:
+      type: object
+      required: [id, applicationId, amount, currency, status, txId, createdAt, confirmedAt, checkoutUrl]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        applicationId:
+          type: integer
+          minimum: 1
+        amount:
+          type: number
+        currency:
+          type: string
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        txId:
+          type: [string, 'null']
+          description: Provider transaction reference once confirmed; null while pending.
+        createdAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          type: [string, 'null']
+          format: date-time
+        checkoutUrl:
+          type: [string, 'null']
+          description: >
+            Chapa hosted-checkout URL the browser is redirected to — only
+            while the payment is pending; null for final payments.
+    SafeNotification:
+      type: object
+      description: camelCase projection — the internal dedup key is never exposed.
+      required: [id, userId, type, message, applicationId, isRead, createdAt]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        userId:
+          type: integer
+          minimum: 1
+        type:
+          type: string
+        message:
+          type: string
+        applicationId:
+          type: [integer, 'null']
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    SummaryReport:
+      type: object
+      description: GET /api/reports/summary payload — total equals the sum of all seven counts.
+      required: [total, byStatus]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        byStatus:
+          type: object
+          required:
+            - draft
+            - submitted
+            - needs_adjustment
+            - approved
+            - rejected
+            - payment_pending
+            - registered
+          additionalProperties: false
+          properties:
+            draft:
+              type: integer
+              minimum: 0
+            submitted:
+              type: integer
+              minimum: 0
+            needs_adjustment:
+              type: integer
+              minimum: 0
+            approved:
+              type: integer
+              minimum: 0
+            rejected:
+              type: integer
+              minimum: 0
+            payment_pending:
+              type: integer
+              minimum: 0
+            registered:
+              type: integer
+              minimum: 0
+    HealthOk:
+      type: object
+      required: [status, database, time]
+      properties:
+        status:
+          const: ok
+        database:
+          const: up
+        time:
+          type: string
+          format: date-time
+    HealthDegraded:
+      type: object
+      required: [status, database, time]
+      properties:
+        status:
+          const: degraded
+        database:
+          const: down
+        time:
+          type: string
+          format: date-time
+    RegisterRequest:
+      type: object
+      description: Any `role` field in the body is ignored — registration always creates a student.
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        email:
+          type: string
+          minLength: 1
+          maxLength: 255
+        password:
+          type: string
+          minLength: 8
+          description: 8–72 UTF-8 bytes (the 72-byte bcrypt ceiling is service-enforced).
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          minLength: 1
+          maxLength: 255
+        password:
+          type: string
+          minLength: 1
+    CreateApplicationRequest:
+      type: object
+      description: Only `program_name` is read — all other body fields are ignored.
+      required: [program_name]
+      properties:
+        program_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+    UpdateApplicationRequest:
+      type: object
+      description: Only `program_name` is editable, and only while draft or needs_adjustment.
+      required: [program_name]
+      properties:
+        program_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+    ReviewRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject, return]
+        comment:
+          type: string
+          maxLength: 2000
+          description: Required and non-empty when decision is `return`.
+    UploadRequest:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: PDF, JPEG or PNG, maximum 5 MB.
+        category:
+          type: string
+          enum: [national_id, education_certificate]
+          description: >
+            Optional multipart text field (Stage 1). Omit for an
+            uncategorized upload. A new national_id replaces the previous
+            active one (soft replace).
+    UserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: '#/components/schemas/SafeUser'
+    LoginResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: '#/components/schemas/SafeUser'
+    ApplicationEnvelope:
+      type: object
+      required: [application]
+      properties:
+        application:
+          $ref: '#/components/schemas/Application'
+    ApplicationsEnvelope:
+      type: object
+      required: [applications]
+      properties:
+        applications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Application'
+    HistoryEnvelope:
+      type: object
+      required: [history]
+      properties:
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusHistoryEntry'
+    DocumentEnvelope:
+      type: object
+      required: [document]
+      properties:
+        document:
+          $ref: '#/components/schemas/SafeDocument'
+    DocumentsEnvelope:
+      type: object
+      required: [documents]
+      properties:
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/SafeDocument'
+    PaymentEnvelope:
+      type: object
+      required: [payment, application]
+      properties:
+        payment:
+          $ref: '#/components/schemas/SafePayment'
+        application:
+          $ref: '#/components/schemas/Application'
+    PaymentsEnvelope:
+      type: object
+      required: [payments, fee]
+      properties:
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SafePayment'
+        fee:
+          type: object
+          description: Server-configured fee the next initiation will charge.
+          required: [amount, currency]
+          properties:
+            amount:
+              type: number
+              minimum: 0
+            currency:
+              type: string
+    VerificationEnvelope:
+      type: object
+      description: >
+        Result of verifying one payment against the Chapa API (authoritative
+        status — browser return parameters are never trusted).
+      required: [payment, application, providerStatus, changed]
+      properties:
+        payment:
+          $ref: '#/components/schemas/SafePayment'
+        application:
+          $ref: '#/components/schemas/Application'
+        providerStatus:
+          type: string
+          description: Provider status exactly as reported (diagnostics).
+        changed:
+          type: boolean
+          description: True when this call changed the payment or application.
+    ReceiptMoney:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          type: number
+          description: Major units (e.g. 5000 = 5000.00 ETB).
+        currency:
+          type: string
+    PaymentReceipt:
+      type: object
+      description: >
+        Persistent payment receipt built from provider-verified, persisted
+        data only — the local registration fee stays separate from Chapa's
+        service fee and totalCharged (fee + service fee) is reported only
+        for a confirmed payment.
+      required:
+        - receiptNumber
+        - status
+        - paymentId
+        - applicationId
+        - studentName
+        - programName
+        - registrationFee
+        - serviceFee
+        - totalCharged
+        - currency
+        - paidAt
+        - paymentMethod
+        - merchantReference
+        - chapaReference
+        - txId
+        - createdAt
+      properties:
+        receiptNumber:
+          type: string
+          description: Internal receipt number (SCD-PAY-<paymentId>).
+          examples: ['SCD-PAY-801']
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        paymentId:
+          type: integer
+          minimum: 1
+        applicationId:
+          type: integer
+          minimum: 1
+        studentName:
+          type: string
+        programName:
+          type: string
+        registrationFee:
+          $ref: '#/components/schemas/ReceiptMoney'
+        serviceFee:
+          oneOf:
+            - $ref: '#/components/schemas/ReceiptMoney'
+            - type: 'null'
+          description: Verified Chapa service fee when the provider reported one.
+        totalCharged:
+          oneOf:
+            - $ref: '#/components/schemas/ReceiptMoney'
+            - type: 'null'
+          description: >
+            Gross charged (registration fee + service fee) — only for a
+            confirmed payment; null otherwise.
+        currency:
+          type: string
+        paidAt:
+          type: [string, 'null']
+          format: date-time
+        paymentMethod:
+          type: [string, 'null']
+          description: Provider payment method (telebirr / card / …) when available.
+        merchantReference:
+          type: [string, 'null']
+        chapaReference:
+          type: [string, 'null']
+          description: The ACTUAL Chapa reference, separate from merchantReference.
+        txId:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+    PaymentReceiptEnvelope:
+      type: object
+      required: [receipt]
+      properties:
+        receipt:
+          $ref: '#/components/schemas/PaymentReceipt'
+    NotificationsEnvelope:
+      type: object
+      required: [notifications]
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/SafeNotification'
+    NotificationEnvelope:
+      type: object
+      required: [notification]
+      properties:
+        notification:
+          $ref: '#/components/schemas/SafeNotification'
+    UnreadCountEnvelope:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+          minimum: 0
+    UnreadUpdatedEnvelope:
+      type: object
+      description: Result of marking every caller-owned unread notification read.
+      required: [updated]
+      properties:
+        updated:
+          type: integer
+          minimum: 0
+          description: Rows moved to read (0 when none were unread — idempotent).
+  responses:
+    # YAML anchors: expanded by the parser at load time, so every alias below
+    # becomes a plain response object — no custom $ref resolution needed.
+    BadRequest: &BadRequest
+      description: Invalid request input (validation or malformed id/body).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized: &Unauthorized
+      description: Missing, invalid or expired JWT.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden: &Forbidden
+      description: Authenticated but not allowed for this role.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound: &NotFound
+      description: Resource missing or not visible to the caller.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict: &Conflict
+      description: State conflict (illegal transition, duplicate payment, concurrent change).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PayloadTooLarge: &PayloadTooLarge
+      description: Uploaded file exceeds the 5 MB limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      summary: Liveness/readiness probe (API + database)
+      tags: [system]
+      responses:
+        '200':
+          description: API and database reachable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOk'
+        '503':
+          description: Database unreachable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthDegraded'
+  /api/auth/register:
+    post:
+      operationId: register
+      summary: Public registration — always creates a student
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Student account created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+        '400': *BadRequest
+  /api/auth/login:
+    post:
+      operationId: login
+      summary: Exchange credentials for a JWT
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: JWT issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400': *BadRequest
+        '401': *Unauthorized
+  /api/auth/me:
+    get:
+      operationId: getMe
+      summary: Safe profile of the token owner
+      tags: [auth]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+        '401': *Unauthorized
+  /api/profile:
+    get:
+      operationId: getProfile
+      summary: Student profile fields plus readiness report (Stage 1)
+      tags: [auth]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profile and readiness of the token owner.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEnvelope'
+        '401': *Unauthorized
+    patch:
+      operationId: updateProfile
+      summary: Partial profile update (Stage 1)
+      tags: [auth]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Updated profile and readiness.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+  /api/profile/image:
+    post:
+      operationId: uploadProfileImage
+      summary: Upload or replace the profile image (JPEG/PNG, ≤2 MB)
+      tags: [auth]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG or PNG, maximum 2 MB (magic bytes verified).
+      responses:
+        '200':
+          description: Image stored; profile returned with has_profile_image true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '413':
+          description: Uploaded image exceeds the 2 MB limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      operationId: getProfileImage
+      summary: Stream the caller's profile image (authenticated)
+      tags: [auth]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Binary image (JPEG or PNG).
+          content:
+            image/jpeg: {}
+            image/png: {}
+        '401': *Unauthorized
+        '404': *NotFound
+  /api/programs:
+    get:
+      operationId: listPrograms
+      summary: Official AASTU undergraduate program catalogue for the application form
+      tags: [applications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Official catalogue program names (exact `program_name` values).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgramsEnvelope'
+        '401': *Unauthorized
+  /api/applications:
+    post:
+      operationId: createApplication
+      summary: Create a draft application (student)
+      tags: [applications]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateApplicationRequest'
+      responses:
+        '201':
+          description: Draft created with status `draft`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '403': *Forbidden
+    get:
+      operationId: listApplications
+      summary: List applications — own (student) or all (registrar)
+      tags: [applications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Applications visible to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationsEnvelope'
+        '401': *Unauthorized
+  /api/applications/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      operationId: getApplication
+      summary: Read one application (owner or registrar)
+      tags: [applications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The application.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '404': *NotFound
+    patch:
+      operationId: updateApplication
+      summary: Edit program_name while draft or needs_adjustment (student, owner)
+      tags: [applications]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateApplicationRequest'
+      responses:
+        '200':
+          description: Updated application.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '403': *Forbidden
+        '404': *NotFound
+        '409': *Conflict
+  /api/applications/{id}/submit:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: submitApplication
+      summary: draft → submitted (student, owner)
+      description: >
+        Stage 1 readiness gate runs first: incomplete profile (missing
+        fields or profile image), missing active National ID / education
+        certificate, or a non-catalogue program answers 409 with `missing`
+        before any state change.
+      tags: [applications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Application submitted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '403': *Forbidden
+        '404': *NotFound
+        '409':
+          description: >
+            Wrong status for the transition, or the submission gate blocked
+            it — the gate response additionally carries `missing`.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/Error'
+                  - $ref: '#/components/schemas/SubmissionBlocked'
+  /api/applications/{id}/resubmit:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: resubmitApplication
+      summary: needs_adjustment → submitted (student, owner)
+      description: Same Stage 1 readiness gate as submitApplication.
+      tags: [applications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Application resubmitted; status becomes `submitted`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '403': *Forbidden
+        '404': *NotFound
+        '409':
+          description: >
+            Wrong status for the transition, or the submission gate blocked
+            it — the gate response additionally carries `missing`.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/Error'
+                  - $ref: '#/components/schemas/SubmissionBlocked'
+  /api/applications/{id}/history:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      operationId: getApplicationHistory
+      summary: Status history, oldest first (owner or registrar)
+      tags: [applications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: History rows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '404': *NotFound
+  /api/applications/{applicationId}/documents:
+    parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: uploadDocument
+      summary: Upload a PDF/JPEG/PNG document (student, owner, ≤5 MB)
+      tags: [documents]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadRequest'
+      responses:
+        '201':
+          description: Document stored and recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '403': *Forbidden
+        '404': *NotFound
+        '413': *PayloadTooLarge
+    get:
+      operationId: listDocuments
+      summary: List documents of an application (owner or registrar)
+      tags: [documents]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Documents visible to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentsEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '404': *NotFound
+  /api/documents/{documentId}/download:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      operationId: downloadDocument
+      summary: Stream a stored document as an attachment (authenticated)
+      tags: [documents]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Binary attachment (Content-Disposition set by the server).
+          content:
+            application/pdf: {}
+            image/jpeg: {}
+            image/png: {}
+        '400': *BadRequest
+        '401': *Unauthorized
+        '404': *NotFound
+  /api/applications/{id}/review:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: reviewApplication
+      summary: 'Registrar decision: approve / reject / return (submitted only)'
+      tags: [review]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+      responses:
+        '200':
+          description: Decision applied; application moved to the target status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '403': *Forbidden
+        '404': *NotFound
+        '409': *Conflict
+  /api/applications/{applicationId}/payments:
+    parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: initiatePayment
+      summary: Open the Chapa hosted checkout (student, owner, approved only)
+      description: >
+        Request body is ignored — amount, currency and attempt references
+        are server-generated (configured fee, Chapa Test Mode). Application
+        must be `approved`. Response carries the hosted-checkout URL the
+        browser redirects to; a provider outage leaves the attempt pending
+        (502) so a retry resumes the SAME attempt with the same
+        idempotency key.
+      tags: [payments]
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Pending payment created; application → payment_pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '403': *Forbidden
+        '404': *NotFound
+        '409': *Conflict
+        '502':
+          description: >
+            Payment provider refused (attempt failed, application reopened)
+            or could not be reached (attempt stays pending — retry resumes it).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Chapa Test Mode credentials are not configured.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      operationId: listPayments
+      summary: List payments of an application (owner or registrar), oldest first
+      description: Response also carries the server-configured fee for the next initiation.
+      tags: [payments]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Payment records.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentsEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '404': *NotFound
+  /api/payments/{paymentId}/verify:
+    parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: verifyPayment
+      summary: Verify the payment against the Chapa API (student, owner)
+      description: >
+        Asks Chapa for the AUTHORITATIVE status and applies it — the browser
+        return parameters are never trusted. success → confirmed +
+        application registered; failure/cancel → failed/cancelled +
+        application back to still-pending states are left unchanged.
+        Duplicate verification of a final payment is idempotent (200).
+      tags: [payments]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Verification applied (changed=false when nothing moved).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '403': *Forbidden
+        '404': *NotFound
+        '409':
+          description: Verification mismatched local state (manual review).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Provider verification unreachable — retry later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/payments/{paymentId}/receipt:
+    parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      operationId: getPaymentReceipt
+      summary: Persistent payment receipt (owner student | registrar)
+      description: >
+        Receipt reconstructed from persisted, provider-verified data —
+        registration fee, verified Chapa service fee, total charged,
+        references and payment method. Students may read only their own
+        payment (foreign → 404); registrars may read any payment. A
+        payment never verified as SUCCESS reports its real status with
+        null paidAt/totalCharged (no confirmed receipt).
+      tags: [payments]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Receipt for the requested payment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReceiptEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '404': *NotFound
+  /api/webhooks/chapa:
+    post:
+      operationId: chapaWebhook
+      summary: Chapa webhook callback (HMAC signature, no JWT)
+      description: >
+        Authenticated by the `x-chapa-signature` HMAC-SHA256 header over the
+        raw request body with CHAPA_WEBHOOK_SECRET — not by bearer auth.
+        The payload itself never moves state: every event re-verifies with
+        the Chapa API first. Test Mode only (live-mode events → 403).
+        Chapa retries on 5xx, so retryable conditions answer 503.
+      tags: [payments]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Chapa payment webhook payload (untrusted hint only).
+              required: [webhook_type, event, merchant_reference]
+              properties:
+                webhook_type:
+                  type: string
+                  enum: [payment]
+                event:
+                  type: string
+                  enum:
+                    - payment.success
+                    - payment.failed
+                    - payment.cancelled
+                    - payment.incomplete
+                    - payment.auth_needed
+                    - payment.blocked
+                status:
+                  type: string
+                mode:
+                  type: string
+                  enum: [test, live]
+                merchant_reference:
+                  type: string
+                  maxLength: 20
+                payment_reference:
+                  type: string
+                amount:
+                  type: string
+                currency:
+                  type: string
+      responses:
+        '200':
+          description: >
+            processed (state changed), acknowledged (duplicate) or ignored
+            (unknown event type).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [processed, acknowledged, ignored]
+                  providerStatus:
+                    type: string
+                  event:
+                    type: [string, 'null']
+        '400':
+          description: Malformed payload or amount/currency mismatch.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid x-chapa-signature.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Live-mode event rejected (Test Mode only).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No payment matches merchant_reference.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflicting verification (manual review).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Retryable — secret/raw body missing or verify unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/notifications:
+    get:
+      operationId: listNotifications
+      summary: Caller-scoped notification list (both roles)
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Notifications owned by the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationsEnvelope'
+        '401': *Unauthorized
+  /api/notifications/unread-count:
+    get:
+      operationId: getUnreadCount
+      summary: Unread notification count for the caller
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current unread count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCountEnvelope'
+        '401': *Unauthorized
+  /api/notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      summary: Mark every unread notification of the caller read
+      description: >
+        Caller-scoped bulk mark-read: only rows owned by the JWT subject
+        are updated (never another user's), idempotent — a repeated call
+        returns updated: 0.
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Number of notifications marked as read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadUpdatedEnvelope'
+        '401': *Unauthorized
+  /api/notifications/{id}/read:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: markNotificationRead
+      summary: Mark one of the caller's notifications read
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated notification (already read is idempotent).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationEnvelope'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '404': *NotFound
+  /api/reports/summary:
+    get:
+      operationId: getReportSummary
+      summary: JSON counts by status (registrar only)
+      tags: [reports]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: fromDate
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: toDate
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Summary with all seven statuses present (zeros included).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummaryReport'
+        '400': *BadRequest
+        '401': *Unauthorized
+        '403': *Forbidden
+  /api/reports/applications.xlsx:
+    get:
+      operationId: downloadApplicationsReport
+      summary: Excel export of filtered applications (registrar only)
+      tags: [reports]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: fromDate
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: toDate
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: XLSX attachment (fixed filename applications-report.xlsx).
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+        '400': *BadRequest
+        '401': *Unauthorized
+        '403': *Forbidden
