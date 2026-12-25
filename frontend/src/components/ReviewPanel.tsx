@@ -14,7 +14,7 @@
  * consequence; on success the parent refreshes and the panel unmounts with
  * the new status (double-submit is impossible while busy).
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import { reviewApplication } from '../api/review';
 import type { Application, ReviewDecision } from '../types';
@@ -70,6 +70,18 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
   const [confirming, setConfirming] = useState<DecisionOption | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const confirmationHeadingRef = useRef<HTMLHeadingElement>(null);
+  const reviewButtonRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  useEffect(() => {
+    if (confirming !== null) {
+      confirmationHeadingRef.current?.focus();
+    } else if (wasConfirming.current) {
+      reviewButtonRef.current?.focus();
+    }
+    wasConfirming.current = confirming !== null;
+  }, [confirming]);
 
   /** Client-side mirror of the backend's comment rules. */
   function validate(): string | null {
@@ -125,7 +137,13 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
         className="panel confirm-panel"
         aria-labelledby={`review-confirm-title-${applicationId}`}
       >
-        <h2 id={`review-confirm-title-${applicationId}`}>Confirm decision</h2>
+        <h2
+          id={`review-confirm-title-${applicationId}`}
+          ref={confirmationHeadingRef}
+          tabIndex={-1}
+        >
+          Confirm decision
+        </h2>
         <p>{confirming.confirmQuestion}</p>
         {comment.trim().length > 0 ? (
           <p className="timeline-comment">{comment.trim()}</p>
@@ -213,7 +231,12 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
         </div>
 
         <div className="btn-row">
-          <button type="submit" className="btn btn-primary" disabled={decision === null || busy}>
+          <button
+            ref={reviewButtonRef}
+            type="submit"
+            className="btn btn-primary"
+            disabled={decision === null || busy}
+          >
             Review decision
           </button>
         </div>
