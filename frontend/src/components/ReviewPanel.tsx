@@ -194,6 +194,8 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
           <label htmlFor={`review-comment-${applicationId}`}>Comment</label>
           <textarea
             id={`review-comment-${applicationId}`}
+            aria-describedby={`review-comment-hint-${applicationId}`}
+            aria-required={decision === 'return'}
             rows={3}
             maxLength={MAX_COMMENT}
             value={comment}
@@ -201,7 +203,7 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
             disabled={busy}
             placeholder="Optional for approve/reject; required for return."
           />
-          <p className="field-hint">
+          <p className="field-hint" id={`review-comment-hint-${applicationId}`}>
             Required when returning for adjustment; optional for approve or reject. Up to{' '}
             {MAX_COMMENT} characters.
           </p>
