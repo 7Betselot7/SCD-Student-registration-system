@@ -14,7 +14,7 @@
  * consequence; on success the parent refreshes and the panel unmounts with
  * the new status (double-submit is impossible while busy).
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
 import { reviewApplication } from '../api/review';
 import type { Application, ReviewDecision } from '../types';
@@ -70,6 +70,18 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
   const [confirming, setConfirming] = useState<DecisionOption | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const confirmationHeadingRef = useRef<HTMLHeadingElement>(null);
+  const reviewButtonRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  useEffect(() => {
+    if (confirming !== null) {
+      confirmationHeadingRef.current?.focus();
+    } else if (wasConfirming.current) {
+      reviewButtonRef.current?.focus();
+    }
+    wasConfirming.current = confirming !== null;
+  }, [confirming]);
 
   /** Client-side mirror of the backend's comment rules. */
   function validate(): string | null {
@@ -121,8 +133,18 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
 
   if (confirming !== null) {
     return (
-      <section className="panel confirm-panel" aria-label="Confirm decision">
-        <h2>Confirm decision</h2>
+      <section
+        className="panel confirm-panel"
+        aria-labelledby={`review-confirm-title-${applicationId}`}
+        aria-busy={busy}
+      >
+        <h2
+          id={`review-confirm-title-${applicationId}`}
+          ref={confirmationHeadingRef}
+          tabIndex={-1}
+        >
+          Confirm decision
+        </h2>
         <p>{confirming.confirmQuestion}</p>
         {comment.trim().length > 0 ? (
           <p className="timeline-comment">{comment.trim()}</p>
@@ -131,6 +153,11 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
           <div className="error-notice" role="alert">
             <p>{error}</p>
           </div>
+        ) : null}
+        {busy ? (
+          <p className="field-hint" role="status" aria-live="polite">
+            Submitting review decision…
+          </p>
         ) : null}
         <div className="btn-row">
           <button
@@ -155,8 +182,8 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
   }
 
   return (
-    <section className="panel" aria-label="Review decision">
-      <h2>Review decision</h2>
+    <section className="panel" aria-labelledby={`review-panel-title-${applicationId}`}>
+      <h2 id={`review-panel-title-${applicationId}`}>Review decision</h2>
 
       {error ? (
         <div className="error-notice" role="alert">
@@ -173,6 +200,7 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
                 type="radio"
                 name="decision"
                 value={option.value}
+                required
                 checked={decision === option.value}
                 onChange={() => {
                   setDecision(option.value);
@@ -193,6 +221,8 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
           <label htmlFor={`review-comment-${applicationId}`}>Comment</label>
           <textarea
             id={`review-comment-${applicationId}`}
+            aria-describedby={`review-comment-hint-${applicationId}`}
+            aria-required={decision === 'return'}
             rows={3}
             maxLength={MAX_COMMENT}
             value={comment}
@@ -200,14 +230,19 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
             disabled={busy}
             placeholder="Optional for approve/reject; required for return."
           />
-          <p className="field-hint">
+          <p className="field-hint" id={`review-comment-hint-${applicationId}`}>
             Required when returning for adjustment; optional for approve or reject. Up to{' '}
             {MAX_COMMENT} characters.
           </p>
         </div>
 
         <div className="btn-row">
-          <button type="submit" className="btn btn-primary" disabled={decision === null || busy}>
+          <button
+            ref={reviewButtonRef}
+            type="submit"
+            className="btn btn-primary"
+            disabled={decision === null || busy}
+          >
             Review decision
           </button>
         </div>
