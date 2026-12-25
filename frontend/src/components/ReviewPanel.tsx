@@ -136,6 +136,7 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
       <section
         className="panel confirm-panel"
         aria-labelledby={`review-confirm-title-${applicationId}`}
+        aria-busy={busy}
       >
         <h2
           id={`review-confirm-title-${applicationId}`}
@@ -152,6 +153,11 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
           <div className="error-notice" role="alert">
             <p>{error}</p>
           </div>
+        ) : null}
+        {busy ? (
+          <p className="field-hint" role="status" aria-live="polite">
+            Submitting review decision…
+          </p>
         ) : null}
         <div className="btn-row">
           <button
