@@ -121,8 +121,11 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
 
   if (confirming !== null) {
     return (
-      <section className="panel confirm-panel" aria-label="Confirm decision">
-        <h2>Confirm decision</h2>
+      <section
+        className="panel confirm-panel"
+        aria-labelledby={`review-confirm-title-${applicationId}`}
+      >
+        <h2 id={`review-confirm-title-${applicationId}`}>Confirm decision</h2>
         <p>{confirming.confirmQuestion}</p>
         {comment.trim().length > 0 ? (
           <p className="timeline-comment">{comment.trim()}</p>
@@ -155,8 +158,8 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
   }
 
   return (
-    <section className="panel" aria-label="Review decision">
-      <h2>Review decision</h2>
+    <section className="panel" aria-labelledby={`review-panel-title-${applicationId}`}>
+      <h2 id={`review-panel-title-${applicationId}`}>Review decision</h2>
 
       {error ? (
         <div className="error-notice" role="alert">
