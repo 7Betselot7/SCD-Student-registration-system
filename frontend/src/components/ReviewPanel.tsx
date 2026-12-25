@@ -173,6 +173,7 @@ export default function ReviewPanel({ applicationId, onDecided, onStale }: Revie
                 type="radio"
                 name="decision"
                 value={option.value}
+                required
                 checked={decision === option.value}
                 onChange={() => {
                   setDecision(option.value);
