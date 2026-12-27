@@ -1,0 +1,18 @@
+-- ===========================================================================
+-- Task 8 — Notification Component: idempotent event delivery.
+--
+-- `payment.confirmed` reaches this component through the payment outbox
+-- (at-least-once delivery), so the same event can be delivered more than
+-- once after a crash between handler success and the `delivered_at` write.
+-- A unique `dedup_key` + INSERT ... ON CONFLICT (dedup_key) DO NOTHING makes
+-- duplicate delivery a no-op at the database level (atomic, race-free).
+--
+-- Every event-driven notification carries a stable key derived from the
+-- event payload (e.g. payment.confirmed:<paymentId>), so redelivery of the
+-- identical payload always maps to the same key. Keys are assigned by the
+-- Notification component (owner of this table).
+--
+-- Nullable: rows created before this migration have no key; new rows always
+-- supply one. Additive only — no existing column or row is modified.
+-- ===========================================================================
+ALTER TABLE notifications ADD COLUMN dedup_key VARCHAR(160) UNIQUE;
